@@ -26,6 +26,7 @@ class ControladorRelatorio():
             else:
                 self.__tela_relatorio.mostra_mensagem("Opção inválida.")
 
+
     def relatorio_clinicas(self):
         atendimentos = self.__controlador_registro.obter_atendimentos()
 
@@ -45,9 +46,7 @@ class ControladorRelatorio():
             else:
                 contagem[clinica] = 1
 
-        self.__tela_relatorio.mostra_mensagem(
-            "\n===== 3 CLÍNICAS COM MAIS ATENDIMENTOS ====="
-        )
+        linhas = ["===== 3 CLÍNICAS COM MAIS ATENDIMENTOS ====="]
 
         quantidade_resultados = 0
 
@@ -62,12 +61,16 @@ class ControladorRelatorio():
 
             quantidade_resultados += 1
 
-            self.__tela_relatorio.mostra_mensagem(
+            linhas.append(
                 f"{quantidade_resultados}º - {maior_clinica.nome} - "
                 f"{maior_quantidade} atendimentos"
             )
 
             del contagem[maior_clinica]
+
+        self.__tela_relatorio.mostra_relatorio(
+            "Clínicas com mais atendimentos", linhas
+        )
 
     def relatorio_atendimentos(self):
         atendimentos = self.__controlador_registro.obter_atendimentos()
@@ -81,9 +84,7 @@ class ControladorRelatorio():
         mais_caros = atendimentos.copy()
         mais_baratos = atendimentos.copy()
 
-        self.__tela_relatorio.mostra_mensagem(
-            "\n===== 3 ATENDIMENTOS MAIS CAROS ====="
-        )
+        linhas = ["===== 3 ATENDIMENTOS MAIS CAROS ====="]
 
         quantidade_resultados = 0
 
@@ -96,7 +97,7 @@ class ControladorRelatorio():
 
             quantidade_resultados += 1
 
-            self.__tela_relatorio.mostra_mensagem(
+            linhas.append(
                 f"{quantidade_resultados}º - "
                 f"Paciente: {maior.paciente.nome} | "
                 f"Clínica: {maior.clinica.nome} | "
@@ -105,9 +106,8 @@ class ControladorRelatorio():
 
             mais_caros.remove(maior)
 
-        self.__tela_relatorio.mostra_mensagem(
-            "\n===== 3 ATENDIMENTOS MAIS BARATOS ====="
-        )
+        linhas.append("")
+        linhas.append("===== 3 ATENDIMENTOS MAIS BARATOS =====")
 
         quantidade_resultados = 0
 
@@ -120,7 +120,7 @@ class ControladorRelatorio():
 
             quantidade_resultados += 1
 
-            self.__tela_relatorio.mostra_mensagem(
+            linhas.append(
                 f"{quantidade_resultados}º - "
                 f"Paciente: {menor.paciente.nome} | "
                 f"Clínica: {menor.clinica.nome} | "
@@ -128,6 +128,10 @@ class ControladorRelatorio():
             )
 
             mais_baratos.remove(menor)
+
+        self.__tela_relatorio.mostra_relatorio(
+            "Atendimentos mais caros e mais baratos", linhas
+        )
 
     def relatorio_procedimentos_populares(self):
         atendimentos = self.__controlador_registro.obter_atendimentos()
@@ -154,9 +158,7 @@ class ControladorRelatorio():
             )
             return
 
-        self.__tela_relatorio.mostra_mensagem(
-            "\n===== 3 PROCEDIMENTOS MAIS REALIZADOS ====="
-        )
+        linhas = ["===== 3 PROCEDIMENTOS MAIS REALIZADOS ====="]
 
         quantidade_resultados = 0
 
@@ -171,13 +173,17 @@ class ControladorRelatorio():
 
             quantidade_resultados += 1
 
-            self.__tela_relatorio.mostra_mensagem(
+            linhas.append(
                 f"{quantidade_resultados}º - "
                 f"{procedimento_mais_realizado} - "
                 f"{maior_quantidade} realizações"
             )
 
             del contagem[procedimento_mais_realizado]
+
+        self.__tela_relatorio.mostra_relatorio(
+            "Procedimentos mais realizados", linhas
+        )
 
     def relatorio_procedimentos_valor(self):
         atendimentos = self.__controlador_registro.obter_atendimentos()
@@ -203,9 +209,7 @@ class ControladorRelatorio():
         mais_caros = procedimentos.copy()
         mais_baratos = procedimentos.copy()
 
-        self.__tela_relatorio.mostra_mensagem(
-            "\n===== 3 PROCEDIMENTOS MAIS CAROS ====="
-        )
+        linhas = ["===== 3 PROCEDIMENTOS MAIS CAROS ====="]
 
         quantidade_resultados = 0
 
@@ -218,7 +222,7 @@ class ControladorRelatorio():
 
             quantidade_resultados += 1
 
-            self.__tela_relatorio.mostra_mensagem(
+            linhas.append(
                 f"{quantidade_resultados}º - "
                 f"{maior.descricao} - "
                 f"R$ {maior.custo:.2f}"
@@ -226,9 +230,8 @@ class ControladorRelatorio():
 
             mais_caros.remove(maior)
 
-        self.__tela_relatorio.mostra_mensagem(
-            "\n===== 3 PROCEDIMENTOS MAIS BARATOS ====="
-        )
+        linhas.append("")
+        linhas.append("===== 3 PROCEDIMENTOS MAIS BARATOS =====")
 
         quantidade_resultados = 0
 
@@ -241,10 +244,14 @@ class ControladorRelatorio():
 
             quantidade_resultados += 1
 
-            self.__tela_relatorio.mostra_mensagem(
+            linhas.append(
                 f"{quantidade_resultados}º - "
                 f"{menor.descricao} - "
                 f"R$ {menor.custo:.2f}"
             )
 
             mais_baratos.remove(menor)
+
+        self.__tela_relatorio.mostra_relatorio(
+            "Procedimentos mais caros e mais baratos", linhas
+        )

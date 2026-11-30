@@ -1,11 +1,13 @@
 from Views.telaAtendimento import TelaAtendimento
 from Models.atendimento import Atendimento
+from DAOs.atendimentoDAO import AtendimentoDAO
 from datetime import datetime
+
 
 class ControladorAtendimento():
     def __init__(self, controlador_procedimentos, controlador_tipo_atendimento, controlador_paciente, controlador_profissional, controlador_clinica, controlador_pagamentos):
         self.__tela_atendimento = TelaAtendimento()
-        self.__atendimentos = []
+        self.__atendimento_DAO = AtendimentoDAO()
         self.__controlador_procedimentos = controlador_procedimentos
         self.__controlador_tipo_atendimento = controlador_tipo_atendimento
         self.__controlador_paciente = controlador_paciente
@@ -29,56 +31,164 @@ class ControladorAtendimento():
             elif opcao == 5:
                 continua = False
 
-    def obter_atendimentos(self):
-        return self.__atendimentos
-
-    def cadastrar_atendimento(self):
-
-        dados_atendimento = self.__tela_atendimento.pega_dados_atendimento()
-
-        cpf_paciente = self.__tela_atendimento.seleciona_paciente()
-
+    def __atualizar_referencias(self, atendimento):
         paciente = self.__controlador_paciente.encontrar_paciente_por_cpf(
-            cpf_paciente
+            atendimento.paciente.cpf
         )
+        if paciente is not None:
+            atendimento.paciente = paciente
 
-        if paciente is None:
+        profissional = self.__controlador_profissional.encontrar_profissional_por_cpf(
+            atendimento.profissional.cpf
+        )
+        if profissional is not None:
+            atendimento.profissional = profissional
+
+        clinica = self.__controlador_clinica.encontrar_clinica_por_nome(
+            atendimento.clinica.nome
+        )
+        if clinica is not None:
+            atendimento.clinica = clinica
+
+        tipo = self.__controlador_tipo_atendimento.encontrar_tipo_atendimento_por_nome(
+            atendimento.tipo_atendimento.nome
+        )
+        if tipo is not None:
+            atendimento.tipo_atendimento = tipo
+
+        procedimentos = []
+        for procedimento in atendimento.procedimentos:
+            atual = self.__controlador_procedimentos.encontrar_procedimento_por_id(
+                procedimento.id
+            )
+            procedimentos.append(atual if atual is not None else procedimento)
+        atendimento.procedimentos = procedimentos
+
+    def obter_atendimentos(self):
+        atendimentos = self.__atendimento_DAO.get_all()
+        for atendimento in atendimentos:
+            self.__atualizar_referencias(atendimento)
+        return atendimentos
+
+    def encontrar_atendimento_por_id(self, id):
+        atendimento = self.__atendimento_DAO.get(id)
+        if atendimento is not None:
+            self.__atualizar_referencias(atendimento)
+        return atendimento
+
+    def __recalcular_valores(self, atendimento):
+        valor_procedimentos = 0
+
+        for procedimento in atendimento.procedimentos:
+            valor_procedimentos += procedimento.custo
+
+        atendimento.valor_procedimentos = valor_procedimentos
+        atendimento.valor = atendimento.valor_atendimento + valor_procedimentos
+
+    def __dados_resumo(self, atendimento):
+        return {
+            "paciente": atendimento.paciente.nome,
+            "data": atendimento.data.strftime("%d/%m/%Y"),
+            "clinica": atendimento.clinica.nome,
+            "valor": atendimento.valor
+        }
+
+    def __dados_formulario(self, atendimento):
+        return {
+            "paciente": atendimento.paciente.cpf,
+            "profissional": atendimento.profissional.cpf,
+            "clinica": atendimento.clinica.nome,
+            "tipo_atendimento": atendimento.tipo_atendimento.nome,
+            "data": atendimento.data.strftime("%d/%m/%Y"),
+            "horario_inicio": atendimento.horario_inicio.strftime("%H:%M"),
+            "horario_fim": atendimento.horario_fim.strftime("%H:%M"),
+            "valor": f"{atendimento.valor_atendimento:.2f}"
+        }
+
+    def __opcoes_formulario(self):
+        pacientes = self.__controlador_paciente.obter_pacientes()
+        if not pacientes:
             self.__tela_atendimento.mostra_mensagem(
                 "Não é possível cadastrar atendimento sem um paciente cadastrado."
             )
-            return
+            return None
 
-        cpf_profissional = self.__tela_atendimento.seleciona_profissional()
-
-        profissional = self.__controlador_profissional.encontrar_profissional_por_cpf(
-            cpf_profissional
-        )
-
-        if profissional is None:
+        profissionais = self.__controlador_profissional.obter_profissionais()
+        if not profissionais:
             self.__tela_atendimento.mostra_mensagem(
                 "Não é possível cadastrar atendimento sem um profissional cadastrado."
             )
-            return
+            return None
 
-        nome_clinica = self.__tela_atendimento.seleciona_clinica()
-        clinica = self.__controlador_clinica.encontrar_clinica_por_nome(nome_clinica)
-
-        if clinica is None:
+        clinicas = self.__controlador_clinica.obter_clinicas()
+        if not clinicas:
             self.__tela_atendimento.mostra_mensagem(
                 "Não é possível cadastrar atendimento sem uma clínica cadastrada."
             )
-            return
+            return None
 
-        nome_tipo = self.__tela_atendimento.seleciona_tipo_atendimento()
-
-        tipo_atendimento = (
-            self.__controlador_tipo_atendimento
-            .encontrar_tipo_atendimento_por_nome(nome_tipo)
-        )
-
-        if tipo_atendimento is None:
+        tipos = self.__controlador_tipo_atendimento.obter_tipos_atendimento()
+        if not tipos:
             self.__tela_atendimento.mostra_mensagem(
                 "Não é possível cadastrar atendimento sem tipo de atendimento."
+            )
+            return None
+
+        return (
+            [{"nome": p.nome, "cpf": p.cpf} for p in pacientes],
+            [{"nome": p.nome, "cpf": p.cpf} for p in profissionais],
+            [{"nome": c.nome} for c in clinicas],
+            [{"nome": t.nome} for t in tipos]
+        )
+
+    def __seleciona_atendimento(self):
+        atendimentos = self.obter_atendimentos()
+
+        if not atendimentos:
+            self.__tela_atendimento.mostra_mensagem(
+                "Nenhum atendimento cadastrado."
+            )
+            return None
+
+        indice = self.__tela_atendimento.seleciona_atendimento(
+            [self.__dados_resumo(a) for a in atendimentos]
+        )
+
+        if indice is None:
+            return None
+
+        return atendimentos[indice]
+
+    def cadastrar_atendimento(self):
+        opcoes = self.__opcoes_formulario()
+
+        if opcoes is None:
+            return
+
+        dados_atendimento = self.__tela_atendimento.pega_dados_atendimento(*opcoes)
+
+        if dados_atendimento is None:
+            return
+
+        paciente = self.__controlador_paciente.encontrar_paciente_por_cpf(
+            dados_atendimento["paciente"]
+        )
+        profissional = self.__controlador_profissional.encontrar_profissional_por_cpf(
+            dados_atendimento["profissional"]
+        )
+        clinica = self.__controlador_clinica.encontrar_clinica_por_nome(
+            dados_atendimento["clinica"]
+        )
+        tipo_atendimento = (
+            self.__controlador_tipo_atendimento
+            .encontrar_tipo_atendimento_por_nome(
+                dados_atendimento["tipo_atendimento"]
+            )
+        )
+
+        if None in (paciente, profissional, clinica, tipo_atendimento):
+            self.__tela_atendimento.mostra_mensagem(
+                "Paciente, profissional, clínica ou tipo de atendimento não encontrado."
             )
             return
 
@@ -91,15 +201,15 @@ class ControladorAtendimento():
 
         data, horario_inicio, horario_fim = dados_validos
 
-        procedimentos = self.registrar_procedimentos()
+        valor_atendimento = dados_atendimento["valor"]
 
-        try:
-            valor_atendimento = float(dados_atendimento["valor"])
-            if valor_atendimento < 0:
-                raise ValueError("O valor do atendimento não pode ser negativo.")
-        except ValueError as erro:
-            self.__tela_atendimento.mostra_mensagem(str(erro))
+        if valor_atendimento < 0:
+            self.__tela_atendimento.mostra_mensagem(
+                "O valor do atendimento não pode ser negativo."
+            )
             return
+
+        procedimentos = self.registrar_procedimentos()
 
         valor_procedimentos = 0
 
@@ -109,6 +219,7 @@ class ControladorAtendimento():
         valor_total = valor_atendimento + valor_procedimentos
 
         atendimento = Atendimento(
+            self.__atendimento_DAO.proximo_id(),
             clinica,
             paciente,
             profissional,
@@ -128,121 +239,101 @@ class ControladorAtendimento():
             )
 
             if not pagamento_cadastrado:
+                self.__controlador_procedimentos.remover_procedimentos(
+                    procedimentos
+                )
                 self.__tela_atendimento.mostra_mensagem(
                     "Atendimento não cadastrado porque o pagamento não foi concluído."
                 )
                 return
 
-        self.__atendimentos.append(atendimento)
+        self.__atendimento_DAO.add(atendimento)
 
         self.__tela_atendimento.mostra_mensagem(
             "Atendimento cadastrado com sucesso!"
         )
 
     def listar_atendimentos(self):
-        if not self.__atendimentos:
+        atendimentos = self.obter_atendimentos()
+
+        if not atendimentos:
             self.__tela_atendimento.mostra_mensagem(
                 "Nenhum atendimento cadastrado."
             )
             return
 
-        for atendimento in self.__atendimentos:
+        dados_atendimentos = []
 
-            self.__tela_atendimento.mostra_mensagem(
-                f"\n===== ATENDIMENTO =====\n"
-                f"Paciente: {atendimento.paciente.nome}\n"
-                f"Profissional: {atendimento.profissional.nome}\n"
-                f"Clínica: {atendimento.clinica.nome}\n"
-                f"Data: {atendimento.data.strftime('%d/%m/%Y')}\n"
-                f"Início: {atendimento.horario_inicio.strftime('%H:%M')}\n"
-                f"Fim: {atendimento.horario_fim.strftime('%H:%M')}\n"
-                f"Tipo: {atendimento.tipo_atendimento.nome}\n"
-                f"Valor atendimento: R$ {atendimento.valor_atendimento:.2f}\n"
-                f"Valor procedimentos: R$ {atendimento.valor_procedimentos:.2f}\n"
-                f"Valor total: R$ {atendimento.valor:.2f}"
-            )
-
+        for atendimento in atendimentos:
             pagamento = (
                 self.__controlador_pagamentos.encontrar_pagamento_por_atendimento(atendimento)
             )
 
-            valor_restante = (
-                pagamento.valor_pago if pagamento is not None else 0
-            )
-
-            self.__tela_atendimento.mostra_mensagem(
-                f"Valor restante para pagar: R$ {valor_restante:.2f}"
-            )
-
             if atendimento.procedimentos:
-                self.__tela_atendimento.mostra_mensagem(
-                    "Procedimentos:"
+                procedimentos = "; ".join(
+                    f"{p.descricao} (R$ {p.custo:.2f}, {p.profissional.nome})"
+                    for p in atendimento.procedimentos
                 )
-
-                for procedimento in atendimento.procedimentos:
-                    self.__tela_atendimento.mostra_mensagem(
-                        f"  - {procedimento.descricao} | "
-                        f"R$ {procedimento.custo:.2f} | "
-                        f"Profissional: {procedimento.profissional.nome}"
-                    )
             else:
-                self.__tela_atendimento.mostra_mensagem(
-                    "Procedimentos: Nenhum"
-                )
+                procedimentos = "Nenhum"
 
-            if pagamento is not None:
-                self.__tela_atendimento.mostra_mensagem(
-                    f"Forma de pagamento: {pagamento.forma_pagamento()}"
-                )
+            dados_atendimentos.append({
+                "paciente": atendimento.paciente.nome,
+                "profissional": atendimento.profissional.nome,
+                "clinica": atendimento.clinica.nome,
+                "data": atendimento.data.strftime("%d/%m/%Y"),
+                "horario_inicio": atendimento.horario_inicio.strftime("%H:%M"),
+                "horario_fim": atendimento.horario_fim.strftime("%H:%M"),
+                "tipo": atendimento.tipo_atendimento.nome,
+                "valor": atendimento.valor,
+                "restante": pagamento.valor_pago if pagamento is not None else 0,
+                "forma_pagamento": (
+                    pagamento.forma_pagamento() if pagamento is not None else "-"
+                ),
+                "procedimentos": procedimentos
+            })
+
+        self.__tela_atendimento.mostra_atendimentos(dados_atendimentos)
 
     def editar_atendimento(self):
-        atendimento = self.__tela_atendimento.seleciona_atendimento(
-            self.__atendimentos
-        )
+        atendimento = self.__seleciona_atendimento()
 
         if atendimento is None:
-            self.__tela_atendimento.mostra_mensagem(
-                "Atendimento não encontrado."
-            )
+            return
+
+        opcoes = self.__opcoes_formulario()
+
+        if opcoes is None:
             return
 
         valor_anterior = atendimento.valor
 
-        dados_atendimento = self.__tela_atendimento.pega_dados_atendimento()
+        dados_atendimento = self.__tela_atendimento.pega_dados_atendimento(
+            *opcoes, dados=self.__dados_formulario(atendimento)
+        )
 
-        cpf_paciente = self.__tela_atendimento.seleciona_paciente()
-        paciente = self.__controlador_paciente.encontrar_paciente_por_cpf(cpf_paciente)
-
-        if paciente is None:
-            self.__tela_atendimento.mostra_mensagem(
-                "Paciente não encontrado."
-            )
+        if dados_atendimento is None:
             return
 
-        cpf_profissional = self.__tela_atendimento.seleciona_profissional()
-        profissional = self.__controlador_profissional.encontrar_profissional_por_cpf(cpf_profissional)
-
-        if profissional is None:
-            self.__tela_atendimento.mostra_mensagem(
-                "Profissional não encontrado."
+        paciente = self.__controlador_paciente.encontrar_paciente_por_cpf(
+            dados_atendimento["paciente"]
+        )
+        profissional = self.__controlador_profissional.encontrar_profissional_por_cpf(
+            dados_atendimento["profissional"]
+        )
+        clinica = self.__controlador_clinica.encontrar_clinica_por_nome(
+            dados_atendimento["clinica"]
+        )
+        tipo_atendimento = (
+            self.__controlador_tipo_atendimento
+            .encontrar_tipo_atendimento_por_nome(
+                dados_atendimento["tipo_atendimento"]
             )
-            return
+        )
 
-        nome_clinica = self.__tela_atendimento.seleciona_clinica()
-        clinica = self.__controlador_clinica.encontrar_clinica_por_nome(nome_clinica)
-
-        if clinica is None:
+        if None in (paciente, profissional, clinica, tipo_atendimento):
             self.__tela_atendimento.mostra_mensagem(
-                "Clínica não encontrada."
-            )
-            return
-
-        nome_tipo = self.__tela_atendimento.seleciona_tipo_atendimento()
-        tipo_atendimento = self.__controlador_tipo_atendimento.encontrar_tipo_atendimento_por_nome(nome_tipo)
-
-        if tipo_atendimento is None:
-            self.__tela_atendimento.mostra_mensagem(
-                "Tipo de atendimento não encontrado."
+                "Paciente, profissional, clínica ou tipo de atendimento não encontrado."
             )
             return
 
@@ -255,6 +346,14 @@ class ControladorAtendimento():
 
         data, horario_inicio, horario_fim = dados_validos
 
+        valor_atendimento = dados_atendimento["valor"]
+
+        if valor_atendimento < 0:
+            self.__tela_atendimento.mostra_mensagem(
+                "O valor do atendimento não pode ser negativo."
+            )
+            return
+
         atendimento.paciente = paciente
         atendimento.profissional = profissional
         atendimento.clinica = clinica
@@ -262,24 +361,11 @@ class ControladorAtendimento():
         atendimento.horario_inicio = horario_inicio
         atendimento.horario_fim = horario_fim
         atendimento.tipo_atendimento = tipo_atendimento
-        try:
-            valor_atendimento = float(dados_atendimento["valor"])
-            if valor_atendimento < 0:
-                raise ValueError("O valor do atendimento não pode ser negativo.")
-        except ValueError as erro:
-            self.__tela_atendimento.mostra_mensagem(str(erro))
-            return
-
-        valor_procedimentos = 0
-
-        for procedimento in atendimento.procedimentos:
-            valor_procedimentos += procedimento.custo
-
-        valor_total = valor_atendimento + valor_procedimentos
-
         atendimento.valor_atendimento = valor_atendimento
-        atendimento.valor_procedimentos = valor_procedimentos
-        atendimento.valor = valor_total
+
+        self.__recalcular_valores(atendimento)
+
+        self.__atendimento_DAO.update(atendimento)
 
         self.__controlador_pagamentos.atualizar_valor_pagamento(atendimento, valor_anterior)
 
@@ -288,14 +374,9 @@ class ControladorAtendimento():
         )
 
     def excluir_atendimento(self):
-        atendimento = self.__tela_atendimento.seleciona_atendimento(
-            self.__atendimentos
-        )
+        atendimento = self.__seleciona_atendimento()
 
         if atendimento is None:
-            self.__tela_atendimento.mostra_mensagem(
-                "Atendimento não encontrado."
-            )
             return
 
         self.__controlador_pagamentos.excluir_pagamento_por_atendimento(
@@ -306,7 +387,7 @@ class ControladorAtendimento():
             atendimento
         )
 
-        self.__atendimentos.remove(atendimento)
+        self.__atendimento_DAO.remove(atendimento.id)
 
         self.__tela_atendimento.mostra_mensagem(
             "Atendimento, procedimentos e pagamento excluídos com sucesso!"
@@ -333,40 +414,28 @@ class ControladorAtendimento():
         return procedimentos
 
     def atualizar_procedimento(self, procedimento):
-        for atendimento in self.__atendimentos:
+        for atendimento in self.obter_atendimentos():
             if procedimento in atendimento.procedimentos:
                 valor_anterior = atendimento.valor
-                valor_procedimentos = 0
 
-                for procedimento_atual in atendimento.procedimentos:
-                    valor_procedimentos += procedimento_atual.custo
+                self.__recalcular_valores(atendimento)
 
-                atendimento.valor_procedimentos = valor_procedimentos
-                atendimento.valor = (
-                    atendimento.valor_atendimento + valor_procedimentos
-                )
+                self.__atendimento_DAO.update(atendimento)
 
                 self.__controlador_pagamentos.atualizar_valor_pagamento(
                     atendimento, valor_anterior
                 )
 
-
     def remover_procedimento(self, procedimento):
-        for atendimento in self.__atendimentos:
+        for atendimento in self.obter_atendimentos():
             if procedimento in atendimento.procedimentos:
                 valor_anterior = atendimento.valor
 
                 atendimento.procedimentos.remove(procedimento)
 
-                valor_procedimentos = 0
+                self.__recalcular_valores(atendimento)
 
-                for procedimento_atual in atendimento.procedimentos:
-                    valor_procedimentos += procedimento_atual.custo
-
-                atendimento.valor_procedimentos = valor_procedimentos
-                atendimento.valor = (
-                    atendimento.valor_atendimento + valor_procedimentos
-                )
+                self.__atendimento_DAO.update(atendimento)
 
                 self.__controlador_pagamentos.atualizar_valor_pagamento(
                     atendimento, valor_anterior
@@ -408,29 +477,18 @@ class ControladorAtendimento():
         return data, horario_inicio, horario_fim
 
     def vincular_procedimento(self, procedimento):
-        atendimento = self.__tela_atendimento.seleciona_atendimento(
-            self.__atendimentos
-        )
+        atendimento = self.__seleciona_atendimento()
 
         if atendimento is None:
-            self.__tela_atendimento.mostra_mensagem(
-                "Atendimento não encontrado."
-            )
             return False
 
         valor_anterior = atendimento.valor
 
         atendimento.procedimentos.append(procedimento)
 
-        valor_procedimentos = 0
+        self.__recalcular_valores(atendimento)
 
-        for procedimento_atual in atendimento.procedimentos:
-            valor_procedimentos += procedimento_atual.custo
-
-        atendimento.valor_procedimentos = valor_procedimentos
-        atendimento.valor = (
-            atendimento.valor_atendimento + valor_procedimentos
-        )
+        self.__atendimento_DAO.update(atendimento)
 
         self.__controlador_pagamentos.atualizar_valor_pagamento(
             atendimento, valor_anterior

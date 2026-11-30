@@ -1,10 +1,13 @@
 from Views.telaProfissional import TelaProfissional
 from Models.profissional import Profissional
+from DAOs.profissionalDAO import ProfissionalDAO
 from Exceptions.cpfDuplicadoException import CpfDuplicadoException
+
+
 class ControladorProfissional:
     def __init__(self, controlador_pessoa):
         self.__tela_profissional = TelaProfissional()
-        self.__profissionais = []
+        self.__profissional_DAO = ProfissionalDAO()
         self.__controlador_pessoa = controlador_pessoa
 
     def abre_tela(self):
@@ -23,8 +26,23 @@ class ControladorProfissional:
             elif opcao == 5:
                 continua = False
 
+    def obter_profissionais(self):
+        return self.__profissional_DAO.get_all()
+
+    def dados_profissional(self, profissional):
+        return {
+            "nome": profissional.nome,
+            "celular": profissional.celular,
+            "cpf": profissional.cpf,
+            "especialidade": profissional.especialidade,
+            "registro_profissional": profissional.registro_profissional
+        }
+
     def cadastrar_profissional(self):
         dados_profissional = self.__tela_profissional.pega_dados_profissional()
+
+        if dados_profissional is None:
+            return
 
         try:
             self.__controlador_pessoa.verificar_cpf_duplicado(dados_profissional["cpf"])
@@ -37,7 +55,7 @@ class ControladorProfissional:
                 dados_profissional["registro_profissional"]
             )
 
-            self.__profissionais.append(profissional)
+            self.__profissional_DAO.add(profissional)
             self.__tela_profissional.mostra_mensagem(
                 "Profissional cadastrado com sucesso!"
             )
@@ -46,43 +64,55 @@ class ControladorProfissional:
             self.__tela_profissional.mostra_mensagem(str(erro))
 
     def listar_profissionais(self):
-        if not self.__profissionais:
+        profissionais = self.__profissional_DAO.get_all()
+        if not profissionais:
             self.__tela_profissional.mostra_mensagem("Nenhum profissional cadastrado.")
             return
-        for profissional in self.__profissionais:
-            self.__tela_profissional.mostra_mensagem(f"Nome: {profissional.nome}, Celular: {profissional.celular}, CPF: {profissional.cpf}, Especialidade: {profissional.especialidade}, Registro: {profissional.registro_profissional}")
+        self.__tela_profissional.mostra_profissionais(
+            [self.dados_profissional(p) for p in profissionais]
+        )
+
+    def __seleciona_profissional(self):
+        profissionais = self.__profissional_DAO.get_all()
+        if not profissionais:
+            self.__tela_profissional.mostra_mensagem("Nenhum profissional cadastrado.")
+            return None
+        cpf = self.__tela_profissional.seleciona_profissional_por_cpf(
+            [self.dados_profissional(p) for p in profissionais]
+        )
+        if cpf is None:
+            return None
+        return self.encontrar_profissional_por_cpf(cpf)
 
     def editar_profissional(self):
-        cpf = self.__tela_profissional.seleciona_profissional_por_cpf()
-        profissional = self.encontrar_profissional_por_cpf(cpf)
-        if profissional:
-            novos_dados = self.__tela_profissional.pega_dados_profissional()
-            try:
-                self.__controlador_pessoa.verificar_cpf_duplicado(novos_dados["cpf"], profissional)
+        profissional = self.__seleciona_profissional()
 
-                profissional.nome = novos_dados["nome"]
-                profissional.celular = novos_dados["celular"]
-                profissional.cpf = novos_dados["cpf"]
-                profissional.especialidade = novos_dados["especialidade"]
-                profissional.registro_profissional = novos_dados["registro_profissional"]
+        if profissional is None:
+            return
 
-                self.__tela_profissional.mostra_mensagem("Profissional editado com sucesso!")
-            except CpfDuplicadoException as erro:
-                self.__tela_profissional.mostra_mensagem(str(erro))
-        else:
-            self.__tela_profissional.mostra_mensagem("Profissional não encontrado.")
+        novos_dados = self.__tela_profissional.pega_dados_profissional(
+            self.dados_profissional(profissional)
+        )
+
+        if novos_dados is None:
+            return
+
+        profissional.nome = novos_dados["nome"]
+        profissional.celular = novos_dados["celular"]
+        profissional.especialidade = novos_dados["especialidade"]
+        profissional.registro_profissional = novos_dados["registro_profissional"]
+
+        self.__profissional_DAO.update(profissional)
+        self.__tela_profissional.mostra_mensagem("Profissional editado com sucesso!")
 
     def excluir_profissional(self):
-        cpf = self.__tela_profissional.seleciona_profissional_por_cpf()
-        profissional = self.encontrar_profissional_por_cpf(cpf)
-        if profissional:
-            self.__profissionais.remove(profissional)
-            self.__tela_profissional.mostra_mensagem("Profissional excluído com sucesso!")
-        else:
-            self.__tela_profissional.mostra_mensagem("Profissional não encontrado.")
+        profissional = self.__seleciona_profissional()
+
+        if profissional is None:
+            return
+
+        self.__profissional_DAO.remove(profissional.cpf)
+        self.__tela_profissional.mostra_mensagem("Profissional excluído com sucesso!")
 
     def encontrar_profissional_por_cpf(self, cpf):
-        for profissional in self.__profissionais:
-            if profissional.cpf == cpf:
-                return profissional
-        return None
+        return self.__profissional_DAO.get(cpf)

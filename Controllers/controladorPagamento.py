@@ -2,15 +2,19 @@ from Views.telaPagamento import TelaPagamento
 from Models.pagamentoDinheiro import PagamentoDinheiro
 from Models.pagamentoPix import PagamentoPix
 from Models.pagamentoCartao import PagamentoCartao
+from DAOs.pagamentoDAO import PagamentoDAO
 from datetime import datetime
 
 
 class ControladorPagamento():
     def __init__(self):
         self.__tela_pagamento = TelaPagamento()
-        self.__pagamentos = []
+        self.__pagamento_DAO = PagamentoDAO()
+        self.__controlador_atendimento = None
 
-    
+    def definir_controlador_atendimento(self, controlador_atendimento):
+        self.__controlador_atendimento = controlador_atendimento
+
     def abre_tela(self):
         continua = True
 
@@ -34,6 +38,49 @@ class ControladorPagamento():
                     "Opção inválida."
                 )
 
+    def __atualizar_referencias(self, pagamento):
+        if self.__controlador_atendimento is None:
+            return
+
+        atendimento = self.__controlador_atendimento.encontrar_atendimento_por_id(
+            pagamento.atendimento.id
+        )
+
+        if atendimento is not None:
+            pagamento.atendimento = atendimento
+            pagamento.paciente = atendimento.paciente
+
+    def obter_pagamentos(self):
+        pagamentos = self.__pagamento_DAO.get_all()
+        for pagamento in pagamentos:
+            self.__atualizar_referencias(pagamento)
+        return pagamentos
+
+    def __dados_pagamento(self, pagamento):
+        return {
+            "paciente": pagamento.paciente.nome,
+            "data": pagamento.data.strftime("%d/%m/%Y"),
+            "valor_restante": pagamento.valor_pago,
+            "forma_pagamento": pagamento.forma_pagamento()
+        }
+
+    def __seleciona_pagamento(self):
+        pagamentos = self.obter_pagamentos()
+
+        if not pagamentos:
+            self.__tela_pagamento.mostra_mensagem(
+                "Nenhum pagamento cadastrado."
+            )
+            return None
+
+        indice = self.__tela_pagamento.seleciona_pagamento(
+            [self.__dados_pagamento(p) for p in pagamentos]
+        )
+
+        if indice is None:
+            return None
+
+        return pagamentos[indice]
 
     def cadastrar_pagamento(self, atendimento):
         valor_total = atendimento.valor
@@ -50,12 +97,15 @@ class ControladorPagamento():
             return self.cadastrar_cartao(atendimento, valor_total)
 
         else:
-            self.__tela_pagamento.mostra_mensagem("Opção inválida.")
+            self.__tela_pagamento.mostra_mensagem("Pagamento cancelado.")
             return False
 
     def cadastrar_dinheiro(self, atendimento, valor_total):
         try:
             dados = self.__tela_pagamento.pega_dados_dinheiro(data_atendimento=atendimento.data)
+
+            if dados is None:
+                return False
 
             data_pagamento = self.obter_data_pagamento_valida(
                 dados["data"], atendimento
@@ -68,7 +118,7 @@ class ControladorPagamento():
                 valor_total
             )
 
-            self.__pagamentos.append(pagamento)
+            self.__pagamento_DAO.add(pagamento)
 
             self.__tela_pagamento.mostra_mensagem(
                 "Pagamento em dinheiro cadastrado com sucesso!"
@@ -84,6 +134,9 @@ class ControladorPagamento():
         try:
             dados = self.__tela_pagamento.pega_dados_cartao(data_atendimento=atendimento.data)
 
+            if dados is None:
+                return False
+
             data_pagamento = self.obter_data_pagamento_valida(
                 dados["data"], atendimento
             )
@@ -97,7 +150,7 @@ class ControladorPagamento():
                 dados["bandeira"]
             )
 
-            self.__pagamentos.append(pagamento)
+            self.__pagamento_DAO.add(pagamento)
 
             self.__tela_pagamento.mostra_mensagem(
                 "Pagamento em cartão cadastrado com sucesso!"
@@ -113,6 +166,9 @@ class ControladorPagamento():
         try:
             dados = self.__tela_pagamento.pega_dados_pix(data_atendimento=atendimento.data)
 
+            if dados is None:
+                return False
+
             data_pagamento = self.obter_data_pagamento_valida(
                 dados["data"], atendimento
             )
@@ -125,7 +181,7 @@ class ControladorPagamento():
                 dados["cpf_pagador"]
             )
 
-            self.__pagamentos.append(pagamento)
+            self.__pagamento_DAO.add(pagamento)
 
             self.__tela_pagamento.mostra_mensagem(
                 "Pagamento via PIX cadastrado com sucesso!"
@@ -138,43 +194,32 @@ class ControladorPagamento():
             return False
 
     def listar_pagamentos(self):
-        if not self.__pagamentos:
+        pagamentos = self.obter_pagamentos()
+
+        if not pagamentos:
             self.__tela_pagamento.mostra_mensagem(
                 "Nenhum pagamento cadastrado."
             )
             return
 
-        for pagamento in self.__pagamentos:
-            self.__tela_pagamento.mostra_pagamento(pagamento)
-    
-    def excluir_pagamento(self):
-        if not self.__pagamentos:
-            self.__tela_pagamento.mostra_mensagem(
-                "Nenhum pagamento cadastrado."
-            )
-            return
-
-        pagamento = self.__tela_pagamento.seleciona_pagamento(
-            self.__pagamentos
+        self.__tela_pagamento.mostra_pagamentos(
+            [self.__dados_pagamento(p) for p in pagamentos]
         )
 
+    def excluir_pagamento(self):
+        pagamento = self.__seleciona_pagamento()
+
         if pagamento is None:
-            self.__tela_pagamento.mostra_mensagem(
-                "Pagamento não encontrado."
-            )
             return
 
-        self.__pagamentos.remove(pagamento)
+        self.__pagamento_DAO.remove(pagamento.atendimento.id)
 
         self.__tela_pagamento.mostra_mensagem(
             "Pagamento excluído com sucesso!"
         )
 
     def encontrar_pagamento_por_atendimento(self, atendimento):
-        for pagamento in self.__pagamentos:
-            if pagamento.atendimento == atendimento:
-                return pagamento
-        return None
+        return self.__pagamento_DAO.get(atendimento.id)
 
     def atualizar_valor_pagamento(self, atendimento, valor_anterior):
         pagamento = self.encontrar_pagamento_por_atendimento(atendimento)
@@ -185,12 +230,13 @@ class ControladorPagamento():
             novo_saldo = atendimento.valor - valor_ja_pago
 
             pagamento.valor_pago = round(max(0, novo_saldo), 2)
+            pagamento.atendimento = atendimento
+            pagamento.paciente = atendimento.paciente
+
+            self.__pagamento_DAO.update(pagamento)
 
     def excluir_pagamento_por_atendimento(self, atendimento):
-        pagamento = self.encontrar_pagamento_por_atendimento(atendimento)
-
-        if pagamento is not None:
-            self.__pagamentos.remove(pagamento)
+        self.__pagamento_DAO.remove(atendimento.id)
 
     def validar_data_pagamento(self, data_pagamento, atendimento):
         try:
@@ -220,7 +266,7 @@ class ControladorPagamento():
             raise ValueError(
                 "Data inválida! Digite no formato DD/MM/AAAA."
             )
-        
+
     def obter_data_pagamento_valida(self, data, atendimento):
         while True:
             try:
@@ -230,22 +276,13 @@ class ControladorPagamento():
                 self.__tela_pagamento.mostra_mensagem(str(erro))
                 data = self.__tela_pagamento.pega_nova_data_pagamento()
 
-    
-    def realizar_pagamento(self):
-        if not self.__pagamentos:
-            self.__tela_pagamento.mostra_mensagem(
-                "Não existem pagamentos pendentes."
-            )
-            return
+                if data is None:
+                    raise ValueError("Pagamento cancelado.")
 
-        pagamento = self.__tela_pagamento.seleciona_pagamento(
-            self.__pagamentos
-        )
+    def realizar_pagamento(self):
+        pagamento = self.__seleciona_pagamento()
 
         if pagamento is None:
-            self.__tela_pagamento.mostra_mensagem(
-                "Pagamento não encontrado."
-            )
             return
 
         if pagamento.valor_pago == 0:
@@ -257,11 +294,14 @@ class ControladorPagamento():
         try:
             dados = self.__tela_pagamento.pega_dados_realizar_pagamento()
 
+            if dados is None:
+                return
+
             data_pagamento = self.validar_data_pagamento(
                 dados["data"], pagamento.atendimento
             )
 
-            valor = float(dados["valor"])
+            valor = dados["valor"]
 
             if valor <= 0:
                 raise ValueError(
@@ -279,11 +319,13 @@ class ControladorPagamento():
 
             pagamento.valor_pago = round(pagamento.valor_pago, 2)
 
+            self.__pagamento_DAO.update(pagamento)
+
             if pagamento.valor_pago == 0:
                 self.__tela_pagamento.mostra_mensagem(
                     "Atendimento quitado! Não há mais saldo pendente."
                 )
-            
+
             else:
                 self.__tela_pagamento.mostra_mensagem(
                     f"Pagamento realizado com sucesso!\n"

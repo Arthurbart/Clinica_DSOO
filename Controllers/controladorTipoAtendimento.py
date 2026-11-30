@@ -1,12 +1,13 @@
 from Views.telaTipoAtendimento import TelaTipoAtendimento
 from Models.tipoAtendimento import TipoAtendimento
+from DAOs.tipoAtendimentoDAO import TipoAtendimentoDAO
 from Exceptions.tipoDuplicadoException import TipoDuplicadoException
 
 
 class ControladorTipoAtendimento:
     def __init__(self):
         self.__tela_tipo_atendimento = TelaTipoAtendimento()
-        self.__tipos_atendimento = []
+        self.__tipo_atendimento_DAO = TipoAtendimentoDAO()
 
     def abre_tela(self):
         continua = True
@@ -28,10 +29,22 @@ class ControladorTipoAtendimento:
                     "Opção inválida."
                 )
 
+    def obter_tipos_atendimento(self):
+        return self.__tipo_atendimento_DAO.get_all()
+
+    def dados_tipo_atendimento(self, tipo_atendimento):
+        return {
+            "nome": tipo_atendimento.nome,
+            "descricao": tipo_atendimento.descricao
+        }
+
     def cadastrar_tipo_atendimento(self):
         dados_tipo_atendimento = (
             self.__tela_tipo_atendimento.pega_dados_tipo_atendimento()
         )
+
+        if dados_tipo_atendimento is None:
+            return
 
         try:
             self.verificar_nome_duplicado(
@@ -43,7 +56,7 @@ class ControladorTipoAtendimento:
                 dados_tipo_atendimento["descricao"]
             )
 
-            self.__tipos_atendimento.append(tipo_atendimento)
+            self.__tipo_atendimento_DAO.add(tipo_atendimento)
 
             self.__tela_tipo_atendimento.mostra_mensagem(
                 "Tipo de atendimento cadastrado com sucesso!"
@@ -53,83 +66,82 @@ class ControladorTipoAtendimento:
             self.__tela_tipo_atendimento.mostra_mensagem(str(erro))
 
     def listar_tipos_atendimento(self):
-        if not self.__tipos_atendimento:
+        tipos = self.__tipo_atendimento_DAO.get_all()
+
+        if not tipos:
             self.__tela_tipo_atendimento.mostra_mensagem(
                 "Nenhum tipo de atendimento cadastrado."
             )
             return
 
-        for tipo_atendimento in self.__tipos_atendimento:
+        self.__tela_tipo_atendimento.mostra_tipos_atendimento(
+            [self.dados_tipo_atendimento(tipo) for tipo in tipos]
+        )
+
+    def __seleciona_tipo_atendimento(self):
+        tipos = self.__tipo_atendimento_DAO.get_all()
+
+        if not tipos:
             self.__tela_tipo_atendimento.mostra_mensagem(
-                f"Nome: {tipo_atendimento.nome}, "
-                f"Descrição: {tipo_atendimento.descricao}"
+                "Nenhum tipo de atendimento cadastrado."
             )
+            return None
+
+        nome = (
+            self.__tela_tipo_atendimento
+            .seleciona_tipo_atendimento_por_nome(
+                [self.dados_tipo_atendimento(tipo) for tipo in tipos]
+            )
+        )
+
+        if nome is None:
+            return None
+
+        return self.encontrar_tipo_atendimento_por_nome(nome)
 
     def editar_tipo_atendimento(self):
-        nome = (
+        tipo_atendimento = self.__seleciona_tipo_atendimento()
+
+        if tipo_atendimento is None:
+            return
+
+        novos_dados = (
             self.__tela_tipo_atendimento
-            .seleciona_tipo_atendimento_por_nome()
+            .pega_dados_tipo_atendimento(
+                self.dados_tipo_atendimento(tipo_atendimento)
+            )
         )
 
-        tipo_atendimento = self.encontrar_tipo_atendimento_por_nome(nome)
+        if novos_dados is None:
+            return
 
-        if tipo_atendimento:
-            novos_dados = (
-                self.__tela_tipo_atendimento
-                .pega_dados_tipo_atendimento()
-            )
+        tipo_atendimento.descricao = novos_dados["descricao"]
 
-            try:
-                self.verificar_nome_duplicado(
-                    novos_dados["nome"],
-                    tipo_atendimento
-                )
+        self.__tipo_atendimento_DAO.update(tipo_atendimento)
 
-                tipo_atendimento.nome = novos_dados["nome"]
-                tipo_atendimento.descricao = novos_dados["descricao"]
-
-                self.__tela_tipo_atendimento.mostra_mensagem(
-                    "Tipo de atendimento editado com sucesso!"
-                )
-
-            except TipoDuplicadoException as erro:
-                self.__tela_tipo_atendimento.mostra_mensagem(str(erro))
-
-        else:
-            self.__tela_tipo_atendimento.mostra_mensagem(
-                "Tipo de atendimento não encontrado."
-            )
+        self.__tela_tipo_atendimento.mostra_mensagem(
+            "Tipo de atendimento editado com sucesso!"
+        )
 
     def excluir_tipo_atendimento(self):
-        nome = (
-            self.__tela_tipo_atendimento
-            .seleciona_tipo_atendimento_por_nome()
+        tipo_atendimento = self.__seleciona_tipo_atendimento()
+
+        if tipo_atendimento is None:
+            return
+
+        self.__tipo_atendimento_DAO.remove(tipo_atendimento.nome)
+
+        self.__tela_tipo_atendimento.mostra_mensagem(
+            "Tipo de atendimento excluído com sucesso!"
         )
 
-        tipo_atendimento = self.encontrar_tipo_atendimento_por_nome(nome)
-
-        if tipo_atendimento:
-            self.__tipos_atendimento.remove(tipo_atendimento)
-
-            self.__tela_tipo_atendimento.mostra_mensagem(
-                "Tipo de atendimento excluído com sucesso!"
-            )
-        else:
-            self.__tela_tipo_atendimento.mostra_mensagem(
-                "Tipo de atendimento não encontrado."
-            )
-
     def encontrar_tipo_atendimento_por_nome(self, nome):
-        for tipo_atendimento in self.__tipos_atendimento:
-            if tipo_atendimento.nome == nome:
-                return tipo_atendimento
-
-        return None
+        return self.__tipo_atendimento_DAO.get(nome)
 
     def verificar_nome_duplicado(
         self, nome, tipo_atendimento_atual=None
     ):
-        for tipo in self.__tipos_atendimento:
+        for tipo in self.__tipo_atendimento_DAO.get_all():
             if tipo.nome.strip().lower() == nome.strip().lower():
                 if tipo != tipo_atendimento_atual:
                     raise TipoDuplicadoException()

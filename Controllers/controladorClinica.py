@@ -1,12 +1,14 @@
 from Views.telaClinica import TelaClinica
 from Models.clinica import Clinica
+from DAOs.clinicaDAO import ClinicaDAO
 from Exceptions.clinicaDuplicadaException import ClinicaDuplicadaException
 from datetime import datetime
+
 
 class ControladorClinica:
     def __init__(self):
         self.__tela_clinica = TelaClinica()
-        self.__clinicas = []
+        self.__clinica_DAO = ClinicaDAO()
 
     def abre_tela(self):
         continua = True
@@ -24,8 +26,24 @@ class ControladorClinica:
             elif opcao == 5:
                 continua = False
 
+    def obter_clinicas(self):
+        return self.__clinica_DAO.get_all()
+
+    def dados_clinica(self, clinica):
+        return {
+            "nome": clinica.nome,
+            "localizacao": clinica.localizacao,
+            "descricao": clinica.descricao,
+            "horario_abertura": clinica.horario_abertura.strftime("%H:%M"),
+            "horario_fechamento": clinica.horario_fechamento.strftime("%H:%M")
+        }
+
     def cadastrar_clinica(self):
         dados_clinica = self.__tela_clinica.pega_dados_clinica()
+
+        if dados_clinica is None:
+            return
+
         try:
             self.verificar_nome_duplicado(dados_clinica["nome"])
 
@@ -34,58 +52,74 @@ class ControladorClinica:
             )
 
             clinica = Clinica(dados_clinica["nome"], dados_clinica["localizacao"], dados_clinica["descricao"], abertura, fechamento)
-            self.__clinicas.append(clinica)
+            self.__clinica_DAO.add(clinica)
             self.__tela_clinica.mostra_mensagem("Clínica cadastrada com sucesso!")
         except (ClinicaDuplicadaException, ValueError) as erro:
             self.__tela_clinica.mostra_mensagem(str(erro))
 
     def listar_clinicas(self):
-        if not self.__clinicas:
+        clinicas = self.__clinica_DAO.get_all()
+        if not clinicas:
             self.__tela_clinica.mostra_mensagem("Nenhuma clínica cadastrada.")
             return
-        for clinica in self.__clinicas:
-            self.__tela_clinica.mostra_mensagem(f"Nome: {clinica.nome}, Local: {clinica.localizacao}, Descrição: {clinica.descricao}, Horário de Abertura: {clinica.horario_abertura}, Horário de Fechamento: {clinica.horario_fechamento}")
+        self.__tela_clinica.mostra_clinicas(
+            [self.dados_clinica(clinica) for clinica in clinicas]
+        )
+
+    def __seleciona_clinica(self):
+        clinicas = self.__clinica_DAO.get_all()
+        if not clinicas:
+            self.__tela_clinica.mostra_mensagem("Nenhuma clínica cadastrada.")
+            return None
+        nome = self.__tela_clinica.seleciona_clinica_por_nome(
+            [self.dados_clinica(clinica) for clinica in clinicas]
+        )
+        if nome is None:
+            return None
+        return self.encontrar_clinica_por_nome(nome)
 
     def editar_clinica(self):
-        nome = self.__tela_clinica.seleciona_clinica_por_nome()
-        clinica = self.encontrar_clinica_por_nome(nome)
-        if clinica:
-            novos_dados = self.__tela_clinica.pega_dados_clinica()
-            try:
-                self.verificar_nome_duplicado(novos_dados["nome"], clinica)
+        clinica = self.__seleciona_clinica()
 
-                abertura, fechamento = self.validar_horarios(
-                    novos_dados["horario_abertura"], novos_dados["horario_fechamento"]
-                )
+        if clinica is None:
+            return
 
-                clinica.nome = novos_dados["nome"]
-                clinica.localizacao = novos_dados["localizacao"]
-                clinica.descricao = novos_dados["descricao"]
-                clinica.horario_abertura = abertura
-                clinica.horario_fechamento = fechamento
-                self.__tela_clinica.mostra_mensagem("Clínica editada com sucesso!")
-            except (ClinicaDuplicadaException, ValueError) as erro:
-                self.__tela_clinica.mostra_mensagem(str(erro))
-        else:
-            self.__tela_clinica.mostra_mensagem("Clínica não encontrada.")
+        novos_dados = self.__tela_clinica.pega_dados_clinica(
+            self.dados_clinica(clinica)
+        )
+
+        if novos_dados is None:
+            return
+
+        try:
+            abertura, fechamento = self.validar_horarios(
+                novos_dados["horario_abertura"], novos_dados["horario_fechamento"]
+            )
+
+            clinica.localizacao = novos_dados["localizacao"]
+            clinica.descricao = novos_dados["descricao"]
+            clinica.horario_abertura = abertura
+            clinica.horario_fechamento = fechamento
+
+            self.__clinica_DAO.update(clinica)
+            self.__tela_clinica.mostra_mensagem("Clínica editada com sucesso!")
+        except ValueError as erro:
+            self.__tela_clinica.mostra_mensagem(str(erro))
 
     def excluir_clinica(self):
-        nome = self.__tela_clinica.seleciona_clinica_por_nome()
-        clinica = self.encontrar_clinica_por_nome(nome)
-        if clinica:
-            self.__clinicas.remove(clinica)
-            self.__tela_clinica.mostra_mensagem("Clínica excluída com sucesso!")
-        else:
-            self.__tela_clinica.mostra_mensagem("Clínica não encontrada.")
+        clinica = self.__seleciona_clinica()
+
+        if clinica is None:
+            return
+
+        self.__clinica_DAO.remove(clinica.nome)
+        self.__tela_clinica.mostra_mensagem("Clínica excluída com sucesso!")
 
     def encontrar_clinica_por_nome(self, nome):
-        for clinica in self.__clinicas:
-            if clinica.nome == nome:
-                return clinica
-        return None
+        return self.__clinica_DAO.get(nome)
 
     def verificar_nome_duplicado(self, nome, clinica_atual=None):
-        for clinica in self.__clinicas:
+        for clinica in self.__clinica_DAO.get_all():
             if clinica.nome.strip().lower() == nome.strip().lower() and clinica != clinica_atual:
                 raise ClinicaDuplicadaException()
 

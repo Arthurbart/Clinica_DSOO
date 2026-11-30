@@ -20,6 +20,7 @@ class ControladorRegistro():
             self.__controlador_pagamentos
         )
         self.__controlador_procedimentos.definir_controlador_atendimento(self.__controlador_atendimentos)
+        self.__controlador_pagamentos.definir_controlador_atendimento(self.__controlador_atendimentos)
 
     
     def abre_tela(self):

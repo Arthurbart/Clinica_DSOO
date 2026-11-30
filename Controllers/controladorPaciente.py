@@ -1,11 +1,14 @@
 from Views.telaPaciente import TelaPaciente
 from Models.paciente import Paciente
+from DAOs.pacienteDAO import PacienteDAO
 from Exceptions.cpfDuplicadoException import CpfDuplicadoException
 from Exceptions.menorDeIdadeException import MenorDeIdadeException
+
+
 class ControladorPaciente:
     def __init__(self, controlador_pessoa):
         self.__tela_paciente = TelaPaciente()
-        self.__pacientes = []
+        self.__paciente_DAO = PacienteDAO()
         self.__controlador_pessoa = controlador_pessoa
 
     def abre_tela(self):
@@ -24,8 +27,22 @@ class ControladorPaciente:
             elif opcao == 5:
                 continua = False
 
+    def obter_pacientes(self):
+        return self.__paciente_DAO.get_all()
+
+    def dados_paciente(self, paciente):
+        return {
+            "nome": paciente.nome,
+            "celular": paciente.celular,
+            "cpf": paciente.cpf,
+            "idade": paciente.idade
+        }
+
     def cadastrar_paciente(self):
         dados_paciente = self.__tela_paciente.pega_dados_paciente()
+
+        if dados_paciente is None:
+            return
 
         try:
             if int(dados_paciente["idade"]) < 18:
@@ -40,56 +57,68 @@ class ControladorPaciente:
                 dados_paciente["idade"]
             )
 
-            self.__pacientes.append(paciente)
+            self.__paciente_DAO.add(paciente)
             self.__tela_paciente.mostra_mensagem("Paciente cadastrado com sucesso!")
 
         except (CpfDuplicadoException, MenorDeIdadeException) as erro:
             self.__tela_paciente.mostra_mensagem(str(erro))
 
     def listar_pacientes(self):
-        if not self.__pacientes:
+        pacientes = self.__paciente_DAO.get_all()
+        if not pacientes:
             self.__tela_paciente.mostra_mensagem("Nenhum paciente cadastrado.")
             return
-        for paciente in self.__pacientes:
-            self.__tela_paciente.mostra_mensagem(f"Nome: {paciente.nome}, Celular: {paciente.celular}, CPF: {paciente.cpf}, Idade: {paciente.idade}")
+        self.__tela_paciente.mostra_pacientes(
+            [self.dados_paciente(paciente) for paciente in pacientes]
+        )
+
+    def __seleciona_paciente(self):
+        pacientes = self.__paciente_DAO.get_all()
+        if not pacientes:
+            self.__tela_paciente.mostra_mensagem("Nenhum paciente cadastrado.")
+            return None
+        cpf = self.__tela_paciente.seleciona_paciente_por_cpf(
+            [self.dados_paciente(paciente) for paciente in pacientes]
+        )
+        if cpf is None:
+            return None
+        return self.encontrar_paciente_por_cpf(cpf)
 
     def editar_paciente(self):
-        cpf = self.__tela_paciente.seleciona_paciente_por_cpf()
-        paciente = self.encontrar_paciente_por_cpf(cpf)
+        paciente = self.__seleciona_paciente()
 
-        if paciente:
-            novos_dados = self.__tela_paciente.pega_dados_paciente()
+        if paciente is None:
+            return
 
-            try:
-                if int(novos_dados["idade"]) < 18:
-                    raise MenorDeIdadeException()
+        novos_dados = self.__tela_paciente.pega_dados_paciente(
+            self.dados_paciente(paciente)
+        )
 
-                self.__controlador_pessoa.verificar_cpf_duplicado(novos_dados["cpf"], paciente)
+        if novos_dados is None:
+            return
 
-                paciente.nome = novos_dados["nome"]
-                paciente.celular = novos_dados["celular"]
-                paciente.cpf = novos_dados["cpf"]
-                paciente.idade = novos_dados["idade"]
+        try:
+            if int(novos_dados["idade"]) < 18:
+                raise MenorDeIdadeException()
 
-                self.__tela_paciente.mostra_mensagem("Paciente editado com sucesso!")
+            paciente.nome = novos_dados["nome"]
+            paciente.celular = novos_dados["celular"]
+            paciente.idade = novos_dados["idade"]
 
-            except (CpfDuplicadoException, MenorDeIdadeException) as erro:
-                self.__tela_paciente.mostra_mensagem(str(erro))
+            self.__paciente_DAO.update(paciente)
+            self.__tela_paciente.mostra_mensagem("Paciente editado com sucesso!")
 
-        else:
-            self.__tela_paciente.mostra_mensagem("Paciente não encontrado.")
+        except MenorDeIdadeException as erro:
+            self.__tela_paciente.mostra_mensagem(str(erro))
 
     def excluir_paciente(self):
-        cpf = self.__tela_paciente.seleciona_paciente_por_cpf()
-        paciente = self.encontrar_paciente_por_cpf(cpf)
-        if paciente:
-            self.__pacientes.remove(paciente)
-            self.__tela_paciente.mostra_mensagem("Paciente excluído com sucesso!")
-        else:
-            self.__tela_paciente.mostra_mensagem("Paciente não encontrado.")
+        paciente = self.__seleciona_paciente()
+
+        if paciente is None:
+            return
+
+        self.__paciente_DAO.remove(paciente.cpf)
+        self.__tela_paciente.mostra_mensagem("Paciente excluído com sucesso!")
 
     def encontrar_paciente_por_cpf(self, cpf):
-        for paciente in self.__pacientes:
-            if paciente.cpf == cpf:
-                return paciente
-        return None
+        return self.__paciente_DAO.get(cpf)
