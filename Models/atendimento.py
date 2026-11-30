@@ -1,9 +1,10 @@
 class Atendimento():
-    def __init__(self, clinica, paciente, profissional, data,
+    def __init__(self, id, clinica, paciente, profissional, data,
                  horario_inicio, horario_fim, tipo_atendimento,
                  valor_atendimento, valor_procedimentos, valor,
                  procedimentos):
 
+        self.__id = id
         self.__clinica = clinica
         self.__paciente = paciente
         self.__profissional = profissional
@@ -15,6 +16,10 @@ class Atendimento():
         self.__valor_procedimentos = valor_procedimentos
         self.__valor = valor
         self.__procedimentos = procedimentos
+
+    @property
+    def id(self):
+        return self.__id
 
     @property
     def clinica(self):
@@ -103,3 +108,9 @@ class Atendimento():
     @procedimentos.setter
     def procedimentos(self, procedimentos):
         self.__procedimentos = procedimentos
+
+    def __eq__(self, other):
+        return isinstance(other, Atendimento) and self.__id == other.id
+
+    def __hash__(self):
+        return hash(self.__id)

@@ -1,8 +1,13 @@
 class Procedimento():
-    def __init__(self, descricao, custo, profissional):
+    def __init__(self, id, descricao, custo, profissional):
+        self.__id = id
         self.__descricao = descricao
         self.__custo = custo
         self.__profissional = profissional
+
+    @property
+    def id(self):
+        return self.__id
 
     @property
     def descricao(self):
@@ -27,3 +32,9 @@ class Procedimento():
     @profissional.setter
     def profissional(self, profissional):
         self.__profissional = profissional
+
+    def __eq__(self, other):
+        return isinstance(other, Procedimento) and self.__id == other.id
+
+    def __hash__(self):
+        return hash(self.__id)

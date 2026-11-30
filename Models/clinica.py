@@ -45,3 +45,9 @@ class Clinica():
     @horario_fechamento.setter
     def horario_fechamento(self, horario_fechamento):
         self.__horario_fechamento = horario_fechamento
+
+    def __eq__(self, other):
+        return isinstance(other, Clinica) and self.__nome == other.nome
+
+    def __hash__(self):
+        return hash(self.__nome)

@@ -1,4 +1,8 @@
-class Pessoa():
+from abc import ABC, abstractmethod
+
+
+class Pessoa(ABC):
+    @abstractmethod
     def __init__(self, nome, celular, cpf):
         self.__nome = nome
         self.__celular = celular
@@ -16,7 +20,7 @@ class Pessoa():
     def celular(self):
         return self.__celular
 
-    @celular.setter 
+    @celular.setter
     def celular(self, celular):
         self.__celular = celular
 
@@ -27,3 +31,9 @@ class Pessoa():
     @cpf.setter
     def cpf(self, cpf):
         self.__cpf = cpf
+
+    def __eq__(self, other):
+        return type(self) is type(other) and self.__cpf == other.cpf
+
+    def __hash__(self):
+        return hash((type(self).__name__, self.__cpf))

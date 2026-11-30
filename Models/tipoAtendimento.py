@@ -18,3 +18,9 @@ class TipoAtendimento():
     @descricao.setter
     def descricao(self, descricao):
         self.__descricao = descricao
+
+    def __eq__(self, other):
+        return isinstance(other, TipoAtendimento) and self.__nome == other.nome
+
+    def __hash__(self):
+        return hash(self.__nome)
