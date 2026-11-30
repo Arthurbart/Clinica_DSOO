@@ -1,16 +1,10 @@
-class TelaRegistro():
+from Views.telaBase import TelaBase
+
+
+class TelaRegistro(TelaBase):
 
     def mostrar_opcoes(self):
-        print("\n===== REGISTROS =====")
-        print("1 - Atendimentos")
-        print("2 - Procedimentos")
-        print("3 - Pagamentos")
-        print("4 - Voltar")
-
-        try:
-            return int(input("Escolha uma opção: "))
-        except ValueError:
-            print("Digite apenas números.")
-            return 0
-
-    
+        return self.menu(
+            "Registros",
+            ["Atendimentos", "Procedimentos", "Pagamentos", "Voltar"]
+        )

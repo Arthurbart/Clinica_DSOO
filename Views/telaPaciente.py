@@ -1,26 +1,46 @@
-class TelaPaciente():
+from Views.telaBase import TelaBase
+
+
+class TelaPaciente(TelaBase):
+    COLUNAS = ["Nome", "Celular", "CPF", "Idade"]
+
     def mostrar_opcoes(self):
-        print("\n===== PACIENTE =====")
-        print("1 - Cadastrar paciente")
-        print("2 - Listar pacientes")
-        print("3 - Editar paciente")
-        print("4 - Excluir paciente")
-        print("5 - Voltar")
-        try:
-            return int(input("Escolha uma opção: "))
-        except ValueError:
-            print("Digite apenas números.")
-            return 0
+        return self.menu(
+            "Pacientes",
+            ["Cadastrar paciente", "Listar pacientes",
+             "Editar paciente", "Excluir paciente", "Voltar"]
+        )
 
-    def pega_dados_paciente(self):
-        nome = input("Digite o nome do paciente: ")
-        celular = input("Digite o celular do paciente: ")
-        cpf = input("Digite o CPF do paciente: ")
-        idade = int(input("Digite a idade do paciente: "))
-        return {"nome": nome, "celular": celular, "cpf": cpf, "idade": idade}
+    def __valida(self, valores):
+        if not valores["idade"].isdigit():
+            return "A idade deve ser um número inteiro."
+        return None
 
-    def seleciona_paciente_por_cpf(self):
-        return input("Digite o CPF do paciente: ")
+    def pega_dados_paciente(self, dados=None):
+        editando = dados is not None
+        valores = self.formulario(
+            "Editar paciente" if editando else "Cadastrar paciente",
+            [("nome", "Nome"), ("celular", "Celular"),
+             ("cpf", "CPF"), ("idade", "Idade")],
+            iniciais=dados,
+            bloqueados=("cpf",) if editando else (),
+            validar=self.__valida
+        )
+        if valores is None:
+            return None
 
-    def mostra_mensagem(self, mensagem):
-        print(mensagem)
+        valores["idade"] = int(valores["idade"])
+        return valores
+
+    def mostra_pacientes(self, pacientes):
+        linhas = [[p["nome"], p["celular"], p["cpf"], p["idade"]]
+                  for p in pacientes]
+        self.mostra_tabela("Pacientes cadastrados", self.COLUNAS, linhas)
+
+    def seleciona_paciente_por_cpf(self, pacientes):
+        linhas = [[p["nome"], p["celular"], p["cpf"], p["idade"]]
+                  for p in pacientes]
+        indice = self.seleciona_linha("Selecione o paciente", self.COLUNAS, linhas)
+        if indice is None:
+            return None
+        return pacientes[indice]["cpf"]

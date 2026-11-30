@@ -1,35 +1,40 @@
-class TelaClinica():
+from Views.telaBase import TelaBase
+
+
+class TelaClinica(TelaBase):
+    COLUNAS = ["Nome", "Localização", "Descrição", "Abertura", "Fechamento"]
+
     def mostrar_opcoes(self):
-        print("\n===== CLÍNICA =====")
-        print("1 - Cadastrar clínica")
-        print("2 - Listar clínicas")
-        print("3 - Editar clínica")
-        print("4 - Excluir clínica")
-        print("5 - Voltar")
+        return self.menu(
+            "Clínicas",
+            ["Cadastrar clínica", "Listar clínicas",
+             "Editar clínica", "Excluir clínica", "Voltar"]
+        )
 
-        try:
-            return int(input("Escolha uma opção: "))
-        except ValueError:
-            print("Digite apenas números.")
-            return 0
+    def pega_dados_clinica(self, dados=None):
+        editando = dados is not None
+        return self.formulario(
+            "Editar clínica" if editando else "Cadastrar clínica",
+            [("nome", "Nome"), ("localizacao", "Localização"),
+             ("descricao", "Descrição"),
+             ("horario_abertura", "Horário de abertura (HH:MM)"),
+             ("horario_fechamento", "Horário de fechamento (HH:MM)")],
+            iniciais=dados,
+            bloqueados=("nome",) if editando else ()
+        )
 
-    def pega_dados_clinica(self):
-        nome = input("Digite o nome da clínica: ")
-        localizacao = input("Digite a localização da clínica: ")
-        descricao = input("Digite a descrição da clínica: ")
-        horario_abertura = input("Digite o horário de abertura (HH:MM): ")
-        horario_fechamento = input("Digite o horário de fechamento (HH:MM): ")
+    def __linhas(self, clinicas):
+        return [[c["nome"], c["localizacao"], c["descricao"],
+                 c["horario_abertura"], c["horario_fechamento"]]
+                for c in clinicas]
 
-        return {
-            "nome": nome,
-            "localizacao": localizacao,
-            "descricao": descricao,
-            "horario_abertura": horario_abertura,
-            "horario_fechamento": horario_fechamento
-        }
+    def mostra_clinicas(self, clinicas):
+        self.mostra_tabela("Clínicas cadastradas", self.COLUNAS,
+                           self.__linhas(clinicas))
 
-    def seleciona_clinica_por_nome(self):
-        return input("Digite o nome da clínica: ")
-
-    def mostra_mensagem(self, mensagem):
-        print(mensagem)
+    def seleciona_clinica_por_nome(self, clinicas):
+        indice = self.seleciona_linha("Selecione a clínica", self.COLUNAS,
+                                      self.__linhas(clinicas))
+        if indice is None:
+            return None
+        return clinicas[indice]["nome"]

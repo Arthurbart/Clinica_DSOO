@@ -1,27 +1,38 @@
-class TelaProfissional():
+from Views.telaBase import TelaBase
+
+
+class TelaProfissional(TelaBase):
+    COLUNAS = ["Nome", "Celular", "CPF", "Especialidade", "Registro"]
+
     def mostrar_opcoes(self):
-        print("\n===== PROFISSIONAL =====")
-        print("1 - Cadastrar profissional")
-        print("2 - Listar profissionais")
-        print("3 - Editar profissional")
-        print("4 - Excluir profissional")
-        print("5 - Voltar")
-        try:
-            return int(input("Escolha uma opção: "))
-        except ValueError:
-            print("Digite apenas números.")
-            return 0
+        return self.menu(
+            "Profissionais",
+            ["Cadastrar profissional", "Listar profissionais",
+             "Editar profissional", "Excluir profissional", "Voltar"]
+        )
 
-    def pega_dados_profissional(self):
-        nome = input("Digite o nome do profissional: ")
-        celular = input("Digite o celular do profissional: ")
-        cpf = input("Digite o CPF do profissional: ")
-        especialidade = input("Digite a especialidade do profissional: ")
-        registro_profissional = input("Digite o registro profissional do profissional: ")
-        return {"nome": nome, "celular": celular, "cpf": cpf, "especialidade": especialidade, "registro_profissional": registro_profissional}
+    def pega_dados_profissional(self, dados=None):
+        editando = dados is not None
+        return self.formulario(
+            "Editar profissional" if editando else "Cadastrar profissional",
+            [("nome", "Nome"), ("celular", "Celular"), ("cpf", "CPF"),
+             ("especialidade", "Especialidade"),
+             ("registro_profissional", "Registro profissional")],
+            iniciais=dados,
+            bloqueados=("cpf",) if editando else ()
+        )
 
-    def seleciona_profissional_por_cpf(self):
-        return input("Digite o CPF do profissional: ")
+    def __linhas(self, profissionais):
+        return [[p["nome"], p["celular"], p["cpf"], p["especialidade"],
+                 p["registro_profissional"]] for p in profissionais]
 
-    def mostra_mensagem(self, mensagem):
-        print(mensagem)
+    def mostra_profissionais(self, profissionais):
+        self.mostra_tabela("Profissionais cadastrados", self.COLUNAS,
+                           self.__linhas(profissionais))
+
+    def seleciona_profissional_por_cpf(self, profissionais):
+        indice = self.seleciona_linha("Selecione o profissional", self.COLUNAS,
+                                      self.__linhas(profissionais))
+        if indice is None:
+            return None
+        return profissionais[indice]["cpf"]

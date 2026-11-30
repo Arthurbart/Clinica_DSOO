@@ -1,59 +1,57 @@
-class TelaProcedimento():
+from Views.telaBase import TelaBase
+
+
+class TelaProcedimento(TelaBase):
+    COLUNAS = ["Descrição", "Custo (R$)", "Profissional"]
 
     def mostrar_opcoes(self):
-        print("\n===== PROCEDIMENTO =====")
-        print("1 - Cadastrar procedimento")
-        print("2 - Listar procedimentos")
-        print("3 - Editar procedimento")
-        print("4 - Excluir procedimento")
-        print("5 - Voltar")
-
-        try:
-            return int(input("Escolha uma opção: "))
-        except ValueError:
-            print("Digite apenas números.")
-            return 0
-
-    def pega_dados_procedimento(self):
-        descricao = input("Digite a descrição do procedimento: ")
-
-        try:
-            custo = float(input("Digite o custo do procedimento: "))
-        except ValueError:
-            print("Digite um custo numérico válido.")
-            return None
-
-        profissional = input(
-            "Digite o CPF do profissional responsável pelo procedimento: "
+        return self.menu(
+            "Procedimentos",
+            ["Cadastrar procedimento", "Listar procedimentos",
+             "Editar procedimento", "Excluir procedimento", "Voltar"]
         )
 
+
+    def pega_dados_procedimento(self, profissionais, dados=None):
+        opcoes = {f"{p['nome']} - CPF {p['cpf']}": p["cpf"]
+                  for p in profissionais}
+
+        iniciais = dict(dados or {})
+        iniciais["profissional"] = ""
+        if dados is not None:
+            for rotulo, cpf in opcoes.items():
+                if cpf == dados["profissional"]:
+                    iniciais["profissional"] = rotulo
+
+        def valida(valores):
+            if self.converte_numero(valores["custo"]) is None:
+                return "Digite um custo numérico válido."
+            return None
+
+        valores = self.formulario(
+            "Editar procedimento" if dados is not None
+            else "Cadastrar procedimento",
+            [("descricao", "Descrição"), ("custo", "Custo (R$)"),
+             ("profissional", "Profissional responsável", list(opcoes))],
+            iniciais=iniciais, validar=valida
+        )
+        if valores is None:
+            return None
+
         return {
-            "descricao": descricao,
-            "custo": custo,
-            "profissional": profissional
+            "descricao": valores["descricao"],
+            "custo": self.converte_numero(valores["custo"]),
+            "profissional": opcoes[valores["profissional"]]
         }
 
+    def __linhas(self, procedimentos):
+        return [[p["descricao"], p["custo"], p["nome_profissional"]]
+                for p in procedimentos]
+
+    def mostra_procedimentos(self, procedimentos):
+        self.mostra_tabela("Procedimentos cadastrados", self.COLUNAS,
+                           self.__linhas(procedimentos))
+
     def seleciona_procedimento(self, procedimentos):
-        print("\n===== PROCEDIMENTOS =====")
-
-        for i, procedimento in enumerate(procedimentos):
-            print(
-                f"{i + 1} - "
-                f"{procedimento.descricao} | "
-                f"R$ {procedimento.custo:.2f} | "
-                f"Profissional: {procedimento.profissional.nome}"
-            )
-
-        try:
-            opcao = int(input("Digite o número do procedimento: "))
-        except ValueError:
-            print("Digite apenas números.")
-            return None
-
-        if opcao < 1 or opcao > len(procedimentos):
-            return None
-
-        return procedimentos[opcao - 1]
-
-    def mostra_mensagem(self, mensagem):
-        print(mensagem)
+        return self.seleciona_linha("Selecione o procedimento", self.COLUNAS,
+                                    self.__linhas(procedimentos))

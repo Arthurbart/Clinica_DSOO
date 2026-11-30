@@ -1,74 +1,88 @@
-class TelaAtendimento():
+import FreeSimpleGUI as sg
+
+from Views.telaBase import TelaBase
+
+
+class TelaAtendimento(TelaBase):
+    COLUNAS_RESUMO = ["Paciente", "Data", "Clínica", "Valor (R$)"]
+    COLUNAS_LISTA = ["Paciente", "Profissional", "Clínica", "Data", "Horário",
+                     "Tipo", "Total (R$)", "Restante (R$)", "Pagamento",
+                     "Procedimentos"]
 
     def mostrar_opcoes(self):
-        print("\n===== ATENDIMENTOS =====")
-        print("1 - Cadastrar atendimento")
-        print("2 - Listar atendimentos")
-        print("3 - Editar atendimento")
-        print("4 - Excluir atendimento")
-        print("5 - Voltar")
+        return self.menu(
+            "Atendimentos",
+            ["Cadastrar atendimento", "Listar atendimentos",
+             "Editar atendimento", "Excluir atendimento", "Voltar"]
+        )
 
-        try:
-            return int(input("Escolha uma opção: "))
-        except ValueError:
-            print("Digite apenas números.")
-            return 0
+    def pega_dados_atendimento(self, pacientes, profissionais, clinicas,
+                               tipos, dados=None):
+        opcoes_pacientes = {f"{p['nome']} - CPF {p['cpf']}": p["cpf"]
+                            for p in pacientes}
+        opcoes_profissionais = {f"{p['nome']} - CPF {p['cpf']}": p["cpf"]
+                                for p in profissionais}
+        opcoes_clinicas = {c["nome"]: c["nome"] for c in clinicas}
+        opcoes_tipos = {t["nome"]: t["nome"] for t in tipos}
 
-    def pega_dados_atendimento(self):
-        data = input("Digite a data do atendimento (dd/mm/aaaa): ")
-        horainicio = input("Digite a hora do início do atendimento (hh:mm): ")
-        horafim = input("Digite a hora do fim do atendimento (hh:mm): ")
-
-        try:
-            valor = float(input("Digite o valor do atendimento: "))
-        except ValueError:
-            print("Digite um valor numérico válido.")
-            return None
-
-        return {
-            "data": data,
-            "horario_inicio": horainicio,
-            "horario_fim": horafim,
-            "valor": valor
+        escolhas = {
+            "paciente": opcoes_pacientes,
+            "profissional": opcoes_profissionais,
+            "clinica": opcoes_clinicas,
+            "tipo_atendimento": opcoes_tipos
         }
 
-    def seleciona_atendimento(self, atendimentos):
-        print("\n===== ATENDIMENTOS =====")
+        iniciais = dict(dados or {})
+        for chave, opcoes in escolhas.items():
+            iniciais[chave] = ""
+            if dados is not None:
+                for rotulo, valor in opcoes.items():
+                    if valor == dados[chave]:
+                        iniciais[chave] = rotulo
 
-        for i, atendimento in enumerate(atendimentos):
-            print(
-                f"{i + 1} - "
-                f"{atendimento.paciente.nome} | "
-                f"{atendimento.data} | "
-                f"{atendimento.clinica.nome} | "
-                f"R$ {atendimento.valor:.2f}"
-            )
-
-        try:
-            opcao = int(input("Digite o número do atendimento: "))
-        except ValueError:
-            print("Digite apenas números.")
+        def valida(valores):
+            if self.converte_numero(valores["valor"]) is None:
+                return "Digite um valor numérico válido."
             return None
 
-        if opcao < 1 or opcao > len(atendimentos):
+        valores = self.formulario(
+            "Editar atendimento" if dados is not None
+            else "Cadastrar atendimento",
+            [("paciente", "Paciente", list(opcoes_pacientes)),
+             ("profissional", "Profissional", list(opcoes_profissionais)),
+             ("clinica", "Clínica", list(opcoes_clinicas)),
+             ("tipo_atendimento", "Tipo de atendimento", list(opcoes_tipos)),
+             ("data", "Data (DD/MM/AAAA)"),
+             ("horario_inicio", "Horário de início (HH:MM)"),
+             ("horario_fim", "Horário de fim (HH:MM)"),
+             ("valor", "Valor do atendimento (R$)")],
+            iniciais=iniciais, validar=valida
+        )
+        if valores is None:
             return None
 
-        return atendimentos[opcao - 1]
-
-    def mostra_mensagem(self, mensagem):
-        print(mensagem)
+        for chave, opcoes in escolhas.items():
+            valores[chave] = opcoes[valores[chave]]
+        valores["valor"] = self.converte_numero(valores["valor"])
+        return valores
 
     def pede_por_procedimento(self):
-        return input("Foi feito algum procedimento? (s/n): ")
+        resposta = sg.popup_yes_no(
+            "Foi feito algum procedimento?", title="Procedimentos"
+        )
+        return "s" if resposta == "Yes" else "n"
 
-    def seleciona_tipo_atendimento(self):
-        return input("Digite o nome do tipo de atendimento: ")
+    def seleciona_atendimento(self, atendimentos):
+        linhas = [[a["paciente"], a["data"], a["clinica"],
+                   f"{a['valor']:.2f}"] for a in atendimentos]
+        return self.seleciona_linha("Selecione o atendimento",
+                                    self.COLUNAS_RESUMO, linhas)
 
-    def seleciona_paciente(self):
-        return input("Digite o CPF do paciente: ")
-
-    def seleciona_profissional(self):
-        return input("Digite o CPF do profissional: ")
-
-    def seleciona_clinica(self):
-        return input("Digite o nome da clínica: ")
+    def mostra_atendimentos(self, atendimentos):
+        linhas = [[a["paciente"], a["profissional"], a["clinica"], a["data"],
+                   f"{a['horario_inicio']} - {a['horario_fim']}", a["tipo"],
+                   f"{a['valor']:.2f}", f"{a['restante']:.2f}",
+                   a["forma_pagamento"], a["procedimentos"]]
+                  for a in atendimentos]
+        self.mostra_tabela("Atendimentos cadastrados", self.COLUNAS_LISTA,
+                           linhas)

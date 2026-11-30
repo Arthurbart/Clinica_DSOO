@@ -1,18 +1,21 @@
-class TelaRelatorio():
+import FreeSimpleGUI as sg
+
+from Views.telaBase import TelaBase
+
+
+class TelaRelatorio(TelaBase):
 
     def mostrar_opcoes(self):
-        print("\n===== RELATÓRIOS =====")
-        print("1 - Clínicas com maior número de atendimentos")
-        print("2 - Atendimentos mais caros e mais baratos")
-        print("3 - Procedimentos mais realizados")
-        print("4 - Procedimentos mais caros e mais baratos")
-        print("5 - Voltar")
+        return self.menu(
+            "Relatórios",
+            ["Clínicas com maior número de atendimentos",
+             "Atendimentos mais caros e mais baratos",
+             "Procedimentos mais realizados",
+             "Procedimentos mais caros e mais baratos",
+             "Voltar"]
+        )
 
-        try:
-            return int(input("Escolha uma opção: "))
-        except ValueError:
-            print("Digite apenas números.")
-            return 0
-
-    def mostra_mensagem(self, mensagem):
-        print(mensagem)
+    def mostra_relatorio(self, titulo, linhas):
+        sg.popup_scrolled(
+            "\n".join(linhas), title=titulo, size=(70, 18)
+        )

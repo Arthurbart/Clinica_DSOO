@@ -1,25 +1,37 @@
-class TelaTipoAtendimento():
+from Views.telaBase import TelaBase
+
+
+class TelaTipoAtendimento(TelaBase):
+    COLUNAS = ["Nome", "Descrição"]
+
     def mostrar_opcoes(self):
-        print("\n===== TIPO DE ATENDIMENTO =====")
-        print("1 - Cadastrar tipo de atendimento")
-        print("2 - Listar tipos de atendimento")
-        print("3 - Editar tipo de atendimento")
-        print("4 - Excluir tipo de atendimento")
-        print("5 - Voltar")
+        return self.menu(
+            "Tipos de Atendimento",
+            ["Cadastrar tipo de atendimento", "Listar tipos de atendimento",
+             "Editar tipo de atendimento", "Excluir tipo de atendimento",
+             "Voltar"]
+        )
 
-        try:
-            return int(input("Escolha uma opção: "))
-        except ValueError:
-            print("Digite apenas números.")
-            return 0
+    def pega_dados_tipo_atendimento(self, dados=None):
+        editando = dados is not None
+        return self.formulario(
+            "Editar tipo de atendimento" if editando
+            else "Cadastrar tipo de atendimento",
+            [("nome", "Nome"), ("descricao", "Descrição")],
+            iniciais=dados,
+            bloqueados=("nome",) if editando else ()
+        )
 
-    def pega_dados_tipo_atendimento(self):
-        nome = input("Digite o nome do tipo de atendimento: ")
-        descricao = input("Digite a descrição do tipo de atendimento: ")
-        return {"nome": nome, "descricao": descricao}
+    def __linhas(self, tipos):
+        return [[t["nome"], t["descricao"]] for t in tipos]
 
-    def seleciona_tipo_atendimento_por_nome(self):
-        return input("Digite o nome do tipo de atendimento: ")
+    def mostra_tipos_atendimento(self, tipos):
+        self.mostra_tabela("Tipos de atendimento cadastrados", self.COLUNAS,
+                           self.__linhas(tipos))
 
-    def mostra_mensagem(self, mensagem):
-        print(mensagem)
+    def seleciona_tipo_atendimento_por_nome(self, tipos):
+        indice = self.seleciona_linha("Selecione o tipo de atendimento",
+                                      self.COLUNAS, self.__linhas(tipos))
+        if indice is None:
+            return None
+        return tipos[indice]["nome"]
